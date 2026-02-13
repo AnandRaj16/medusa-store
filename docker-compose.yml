@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: medusa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Anand12
+      POSTGRES_DB: store
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: medusa-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  medusa-backend:
+    build:
+      context: ./store
+      dockerfile: Dockerfile
+    container_name: medusa-backend
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    environment:
+      - DATABASE_URL=postgres://postgres:Anand12@postgres:5432/store?sslmode=disable
+      - REDIS_URL=redis://redis:6379
+      - STORE_CORS=http://localhost:8000,https://docs.medusajs.com
+      - ADMIN_CORS=http://localhost:5173,http://localhost:9000,https://docs.medusajs.com
+      - AUTH_CORS=http://localhost:5173,http://localhost:9000,http://localhost:8000,https://docs.medusajs.com
+      - JWT_SECRET=supersecret
+      - COOKIE_SECRET=supersecret
+      - NODE_ENV=local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: sh -c "npx medusa db:migrate && npx medusa start"
+
+  medusa-storefront:
+    build:
+      context: ./store-storefront
+      dockerfile: Dockerfile
+    container_name: medusa-storefront
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - MEDUSA_BACKEND_URL=http://medusa-backend:9000
+      - NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_c23818e5933e1765067f651c70d3316e6b55f842ee1b30cca356cb25b9e9bd07
+      - NEXT_PUBLIC_BASE_URL=http://localhost:8000
+      - NEXT_PUBLIC_DEFAULT_REGION=us
+      - REVALIDATE_SECRET=supersecret
+    depends_on:
+      - medusa-backend
+
+volumes:
+  postgres_data:
+  redis_data:

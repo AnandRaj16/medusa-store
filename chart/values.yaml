@@ -1,0 +1,53 @@
+# ============================================================
+# Local / development values  (Docker Desktop / Rancher Desktop)
+# ============================================================
+
+backend:
+  image: medusa-shop-medusa-backend:latest
+  replicas: 1
+  port: 9000
+  nodePort: 30090
+  imagePullPolicy: Never          # local images, no registry
+  env:
+    NODE_ENV: local
+    JWT_SECRET: supersecret
+    COOKIE_SECRET: supersecret
+    STORE_CORS: "http://localhost:8000,http://localhost:30080"
+    ADMIN_CORS: "http://localhost:9000,http://localhost:30090"
+    AUTH_CORS: "http://localhost:9000,http://localhost:8000,http://localhost:30090,http://localhost:30080"
+
+frontend:
+  image: medusa-shop-medusa-storefront:latest
+  replicas: 1
+  port: 8000
+  nodePort: 30080
+  imagePullPolicy: Never
+  env:
+    NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: "pk_71191428cc8391bc364f02c8a72d6a334f0d2c9686ee922b23927a84fbedb3fe"
+    NEXT_PUBLIC_BASE_URL: "http://localhost:8000"
+    NEXT_PUBLIC_DEFAULT_REGION: "us"
+    REVALIDATE_SECRET: "supersecret"
+
+postgres:
+  image: postgres:15-alpine
+  port: 5432
+  user: postgres
+  password: Anand12
+  database: store
+
+redis:
+  image: redis:7-alpine
+  port: 6379
+
+# --- Ingress (disabled by default for local; use NodePort) ---
+ingress:
+  enabled: true
+  host: store.local
+  tls:
+    enabled: false
+    secretName: ""
+
+# --- Storage ---
+storage:
+  storageClass: ""                # empty = cluster default
+  size: 1Gi

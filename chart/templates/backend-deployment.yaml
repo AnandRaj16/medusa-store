@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    app: backend
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      initContainers:
+        - name: migrate
+          image: {{ .Values.backend.image }}
+          imagePullPolicy: {{ .Values.backend.imagePullPolicy | default "IfNotPresent" }}
+          command: ["npx", "medusa", "db:migrate"]
+          env:
+            - name: DATABASE_URL
+              value: "postgres://{{ .Values.postgres.user }}:{{ .Values.postgres.password }}@postgres:{{ .Values.postgres.port }}/{{ .Values.postgres.database }}?sslmode=disable"
+            - name: REDIS_URL
+              value: "redis://redis:{{ .Values.redis.port }}"
+            - name: NODE_ENV
+              value: {{ .Values.backend.env.NODE_ENV | quote }}
+      containers:
+        - name: backend
+          image: {{ .Values.backend.image }}
+          imagePullPolicy: {{ .Values.backend.imagePullPolicy | default "IfNotPresent" }}
+          ports:
+            - containerPort: {{ .Values.backend.port }}
+          command: ["npx", "medusa", "start"]
+          env:
+            - name: DATABASE_URL
+              value: "postgres://{{ .Values.postgres.user }}:{{ .Values.postgres.password }}@postgres:{{ .Values.postgres.port }}/{{ .Values.postgres.database }}?sslmode=disable"
+            - name: REDIS_URL
+              value: "redis://redis:{{ .Values.redis.port }}"
+            - name: NODE_ENV
+              value: {{ .Values.backend.env.NODE_ENV | quote }}
+            - name: JWT_SECRET
+              value: {{ .Values.backend.env.JWT_SECRET | quote }}
+            - name: COOKIE_SECRET
+              value: {{ .Values.backend.env.COOKIE_SECRET | quote }}
+            - name: STORE_CORS
+              value: {{ .Values.backend.env.STORE_CORS | quote }}
+            - name: ADMIN_CORS
+              value: {{ .Values.backend.env.ADMIN_CORS | quote }}
+            - name: AUTH_CORS
+              value: {{ .Values.backend.env.AUTH_CORS | quote }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.backend.port }}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.backend.port }}
+            initialDelaySeconds: 60
+            periodSeconds: 15

@@ -1,0 +1,57 @@
+# ============================================================
+# Production / VPS values  (k3s or any single-node cluster)
+# ============================================================
+# Usage:
+#   helm upgrade --install medusa-shop ./chart \
+#     -f chart/values.yaml -f chart/values-prod.yaml
+
+backend:
+  image: registry.example.com/medusa-shop/backend:latest   # push to a real registry
+  replicas: 2
+  port: 9000
+  nodePort: 30090
+  imagePullPolicy: Always
+  env:
+    NODE_ENV: production
+    # --- override these via --set or a sealed-secret ---
+    JWT_SECRET: CHANGE_ME_RANDOM_64
+    COOKIE_SECRET: CHANGE_ME_RANDOM_64
+    STORE_CORS: "https://store.example.com"
+    ADMIN_CORS: "https://store.example.com"
+    AUTH_CORS: "https://store.example.com"
+
+frontend:
+  image: registry.example.com/medusa-shop/storefront:latest
+  replicas: 2
+  port: 8000
+  nodePort: 30080
+  imagePullPolicy: Always
+  env:
+    NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: "<your-publishable-key>"
+    NEXT_PUBLIC_BASE_URL: "https://store.example.com"
+    NEXT_PUBLIC_DEFAULT_REGION: "us"
+    REVALIDATE_SECRET: CHANGE_ME_RANDOM_64
+
+postgres:
+  image: postgres:15-alpine
+  port: 5432
+  user: medusa
+  password: CHANGE_ME_STRONG_PG_PASSWORD       # use a Secret in real life
+  database: medusa_prod
+
+redis:
+  image: redis:7-alpine
+  port: 6379
+
+# --- Ingress ---
+ingress:
+  enabled: true
+  host: store.example.com
+  tls:
+    enabled: true
+    secretName: store-tls       # cert-manager or manually created Secret
+
+# --- Storage ---
+storage:
+  storageClass: local-path      # k3s default; change for cloud PVs
+  size: 10Gi
